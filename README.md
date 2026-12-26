@@ -696,7 +696,6 @@ async function loadKeys(){
       root.innerHTML='<p class="key-meta">لا توجد مفاتيح بعد.</p>';
       return;
     }
-
 keys.forEach(item=>{
   const row=document.createElement('div');
   row.className='key-row';
@@ -764,7 +763,8 @@ keys.forEach(item=>{
   }
 
   root.append(row);
-});
+}
+ );
 
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.error){
