@@ -731,7 +731,7 @@ revoke.onclick=async()=>{
         },
         body:JSON.stringify({
           action:'revoke_key',
-          id:item.id
+          keyId:item.id
         })
       }
     );
