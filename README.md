@@ -713,7 +713,42 @@ async function loadKeys(){
         ' • ينتهي: '+(item.expires_at||item.expiresAt||'غير محدد');
 
       info.append(value,meta);
-      row.append(info);
+      const revoke=document.createElement('button');
+revoke.type='button';
+revoke.textContent='إلغاء المفتاح';
+
+revoke.onclick=async()=>{
+  if(!confirm('هل تريد إلغاء مفتاح الاختبار؟'))return;
+
+  try{
+    const response=await fetch(
+      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
+      {
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+token
+        },
+        body:JSON.stringify({
+          action:'revoke_key',
+          id:item.id
+        })
+      }
+    );
+
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.error){
+      throw new Error(String(result.message||result.error||'تعذر إلغاء المفتاح.'));
+    }
+
+    notify('تم إلغاء المفتاح');
+    await loadKeys();
+  }catch(error){
+    notify('تعذر إلغاء المفتاح: '+error.message);
+  }
+};
+
+row.append(info,revoke);
       root.append(row);
     });
   }catch(error){
