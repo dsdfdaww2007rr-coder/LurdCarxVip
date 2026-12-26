@@ -697,44 +697,74 @@ async function loadKeys(){
       return;
     }
 
-    keys.forEach(item=>{
-      const row=document.createElement('div');
-      row.className='key-row';
+keys.forEach(item=>{
+  const row=document.createElement('div');
+  row.className='key-row';
 
-      const info=document.createElement('div');
-      const value=document.createElement('div');
-      value.className='key-value';
-      value.textContent=item.key||item.key_prefix||'LURD-••••';
+  const info=document.createElement('div');
+  const value=document.createElement('div');
+  value.className='key-value';
+  value.textContent=item.key_prefix||'LURD-••••';
 
-      const meta=document.createElement('div');
-      meta.className='key-meta';
-      meta.textContent=
-        'الحالة: '+(item.status||'غير معروفة')+
-        ' • ينتهي: '+(item.expires_at||item.expiresAt||'غير محدد');
+  const meta=document.createElement('div');
+  meta.className='key-meta';
 
-      info.append(value,meta);
-      const revoke=document.createElement('button');
-revoke.type='button';
-revoke.textContent='إلغاء المفتاح';
+  const status=item.active===false
+    ?'ملغى'
+    :item.redeemed_at
+      ?'مستخدم'
+      :'غير مستخدم';
 
-revoke.onclick=async()=>{
-  if(!confirm('هل تريد إلغاء مفتاح الاختبار؟'))return;
+  meta.textContent='الحالة: '+status+
+    (item.expires_at
+      ?' • ينتهي: '+new Date(item.expires_at).toLocaleString('ar')
+      :'');
 
-  try{
-    const response=await fetch(
-      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
-      {
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'Authorization':'Bearer '+token
-        },
-        body:JSON.stringify({
-          action:'revoke_key',
-          keyId:item.id
-        })
+  info.append(value,meta);
+
+  if(item.active!==false&&!item.redeemed_at){
+    const revoke=document.createElement('button');
+    revoke.type='button';
+    revoke.textContent='إلغاء المفتاح';
+
+    revoke.onclick=async()=>{
+      if(!confirm('هل تريد إلغاء مفتاح الاختبار؟'))return;
+
+      try{
+        const response=await fetch(
+          'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
+          {
+            method:'POST',
+            headers:{
+              'Content-Type':'application/json',
+              'Authorization':'Bearer '+token
+            },
+            body:JSON.stringify({
+              action:'revoke_key',
+              keyId:item.id
+            })
+          }
+        );
+
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||result.error){
+          throw new Error(String(result.message||result.error||'تعذر إلغاء المفتاح.'));
+        }
+
+        notify('تم إلغاء المفتاح');
+        await loadKeys();
+      }catch(error){
+        notify('تعذر إلغاء المفتاح: '+error.message);
       }
-    );
+    };
+
+    row.append(info,revoke);
+  }else{
+    row.append(info);
+  }
+
+  root.append(row);
+});
 
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.error){
