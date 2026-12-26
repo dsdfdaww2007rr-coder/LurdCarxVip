@@ -609,7 +609,16 @@ async function adminLogout(){
   showScreen('subscriber-screen');
   }
 async function createSubscriberKey(){
-  showMessage('created-message','جارٍ إنشاء مفتاح تجريبي لمدة 6 ساعات...');
+const durationSelect=document.getElementById('key-duration');
+durationSelect.options[0].value='6';
+durationSelect.options[0].textContent='6 ساعات';
+
+const hours=Number(durationSelect.value);
+if(![6,24,72,168,720].includes(hours)){
+  showMessage('created-message','مدة الاشتراك غير صالحة.');
+  return;
+}
+  showMessage('created-message','جارٍ إنشاء المفتاح...');
   try{
     const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
     const db=createClient(
@@ -631,7 +640,7 @@ async function createSubscriberKey(){
         },
         body:JSON.stringify({
           action:'create_key',
-          durationHours:6
+          durationHours:hours
         })
       }
     );
@@ -641,7 +650,7 @@ async function createSubscriberKey(){
       throw new Error(data.message||'تعذر إنشاء المفتاح.');
     }
 
-    showMessage('created-message','تم إنشاء المفتاح لمدة 6 ساعات: '+data.key);
+    showMessage('created-message','تم إنشاء المفتاح بنجاح: '+data.key);
     notify('تم إنشاء المفتاح بنجاح');
   }catch(error){
     showMessage('created-message','تعذر إنشاء المفتاح: '+error.message);
