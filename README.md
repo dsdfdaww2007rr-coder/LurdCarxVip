@@ -553,6 +553,7 @@ function runTool(name){
   notify(name+' — وضع تجريبي فقط');
 }
 
+
 function showScreen(id){
   ['subscriber-screen','admin-screen','admin-dashboard'].forEach(x=>document.getElementById(x).classList.add('hidden'));
   document.getElementById(id).classList.remove('hidden');
@@ -571,219 +572,43 @@ async function apiRequest(path,method='GET',body=null){
 async function adminLogin(){
   const email=document.getElementById('admin-email').value.trim();
   const password=document.getElementById('admin-password').value;
-  if(!email||!password){
-    showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');
-    return;
-  }
-  showMessage('admin-message','جارٍ التحقق من حساب الإدارة...');
+  if(!email||!password){showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');return}
   try{
-    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-    const db=createClient(
-      'https://aliadyovwhbqllynbzqo.supabase.co',
-      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
-    );
-    const {error}=await db.auth.signInWithPassword({email,password});
-    if(error)throw error;
-
-    const {data}=await db.auth.getUser();
-    if(!data.user||data.user.id!=='3bfa3aa2-31f2-437b-aa51-c9e3b1d7ee4e'){
-      await db.auth.signOut();
-      throw new Error('NOT_ADMIN');
-    }
-
+    await apiRequest('/api/admin/login','POST',{email,password});
     document.getElementById('admin-password').value='';
-    document.getElementById('admin-message').style.display='none';
-    showScreen('admin-dashboard');
-await loadKeys();
+    showScreen('admin-dashboard');await loadKeys();
     notify('تم تسجيل دخول الإدارة');
-  }catch(error){
-    document.getElementById('admin-password').value='';
-    showMessage('admin-message',
-      error.message==='NOT_ADMIN'
-        ?'هذا الحساب ليس حساب الإدارة.'
-        :'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.'
-    );
+  }catch(e){
+    showMessage('admin-message',e.message==='Failed to fetch'?'خدمة تسجيل الدخول تحتاج إلى ربط الموقع بسيرفر وقاعدة بيانات.':e.message);
   }
 }
 async function adminLogout(){
   try{await apiRequest('/api/admin/logout','POST',{});}catch(e){}
   showScreen('subscriber-screen');
-  }
-async function createSubscriberKey(){
-const durationSelect=document.getElementById('key-duration');
-durationSelect.options[0].value='6';
-durationSelect.options[0].textContent='6 ساعات';
-
-const hours=Number(durationSelect.value);
-if(![6,24,72,168,720].includes(hours)){
-  showMessage('created-message','مدة الاشتراك غير صالحة.');
-  return;
 }
-  showMessage('created-message','جارٍ إنشاء المفتاح...');
+async function createSubscriberKey(){
+  const hours=Number(document.getElementById('key-duration').value);
   try{
-    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-    const db=createClient(
-      'https://aliadyovwhbqllynbzqo.supabase.co',
-      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
-    );
-
-    const {data:sessionData}=await db.auth.getSession();
-    const token=sessionData.session?.access_token;
-    if(!token)throw new Error('سجّل دخول الإدارة أولاً.');
-
-    const response=await fetch(
-      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
-      {
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'Authorization':'Bearer '+token
-        },
-        body:JSON.stringify({
-          action:'create_key',
-          durationHours:hours
-        })
-      }
-    );
-
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.error||!data.key){
-      throw new Error(data.message||'تعذر إنشاء المفتاح.');
-    }
-
-    showMessage('created-message','تم إنشاء المفتاح بنجاح: '+data.key);
-    notify('تم إنشاء المفتاح بنجاح');
-  }catch(error){
-    showMessage('created-message','تعذر إنشاء المفتاح: '+error.message);
-  }
+    const data=await apiRequest('/api/admin/keys','POST',{durationHours:hours});
+    showMessage('created-message','تم إنشاء المفتاح: '+data.key);
+    await loadKeys();
+  }catch(e){showMessage('created-message',e.message==='Failed to fetch'?'إنشاء المفاتيح يحتاج إلى تشغيل واجهة السيرفر وربط قاعدة البيانات.':e.message);}
 }
 async function loadKeys(){
-  const root=document.getElementById('subscriber-key-list');
-  root.textContent='جارٍ تحميل المفاتيح...';
-
   try{
-    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-    const db=createClient(
-      'https://aliadyovwhbqllynbzqo.supabase.co',
-      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
-    );
-
-    const {data:sessionData}=await db.auth.getSession();
-    const token=sessionData.session?.access_token;
-    if(!token)throw new Error('سجّل دخول الإدارة أولاً.');
-
-    const response=await fetch(
-      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
-      {
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'Authorization':'Bearer '+token
-        },
-        body:JSON.stringify({action:'list_keys'})
-      }
-    );
-
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.error){
-      throw new Error(String(data.message||data.error||'تعذر تحميل المفاتيح.'));
-    }
-
-    root.innerHTML='';
-    const keys=Array.isArray(data.keys)?data.keys:[];
-
-    if(!keys.length){
-      root.innerHTML='<p class="key-meta">لا توجد مفاتيح بعد.</p>';
-      return;
-    }
-keys.forEach(item=>{
-  const row=document.createElement('div');
-  row.className='key-row';
-
-  const info=document.createElement('div');
-  const value=document.createElement('div');
-  value.className='key-value';
-  value.textContent=item.key_prefix||'LURD-••••';
-
-  const meta=document.createElement('div');
-  meta.className='key-meta';
-
-  const status=item.active===false
-    ?'ملغى'
-    :item.redeemed_at
-      ?'مستخدم'
-      :'غير مستخدم';
-
-  meta.textContent='الحالة: '+status+
-    (item.expires_at
-      ?' • ينتهي: '+new Date(item.expires_at).toLocaleString('ar')
-      :'');
-
-  info.append(value,meta);
-
-  if(item.active!==false&&!item.redeemed_at){
-    const revoke=document.createElement('button');
-    revoke.type='button';
-    revoke.textContent='إلغاء المفتاح';
-
-    revoke.onclick=async()=>{
-      if(!confirm('هل تريد إلغاء مفتاح الاختبار؟'))return;
-
-      try{
-        const response=await fetch(
-          'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
-          {
-            method:'POST',
-            headers:{
-              'Content-Type':'application/json',
-              'Authorization':'Bearer '+token
-            },
-            body:JSON.stringify({
-              action:'revoke_key',
-              keyId:item.id
-            })
-          }
-        );
-
-        const result=await response.json().catch(()=>({}));
-        if(!response.ok||result.error){
-          throw new Error(String(result.message||result.error||'تعذر إلغاء المفتاح.'));
-        }
-
-        notify('تم إلغاء المفتاح');
-        await loadKeys();
-      }catch(error){
-        notify('تعذر إلغاء المفتاح: '+error.message);
-      }
-    };
-
-    row.append(info,revoke);
-  }else{
-    row.append(info);
-  }
-
-  root.append(row);
-}
- );
-
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.error){
-      throw new Error(String(result.message||result.error||'تعذر إلغاء المفتاح.'));
-    }
-
-    notify('تم إلغاء المفتاح');
-    await loadKeys();
-  }catch(error){
-    notify('تعذر إلغاء المفتاح: '+error.message);
-  }
-};
-
-row.append(info,revoke);
-      root.append(row);
+    const data=await apiRequest('/api/admin/keys');
+    const root=document.getElementById('subscriber-key-list');root.innerHTML='';
+    (data.keys||[]).forEach(item=>{
+      const row=document.createElement('div');row.className='key-row';
+      const info=document.createElement('div');
+      const value=document.createElement('div');value.className='key-value';value.textContent=item.key;
+      const meta=document.createElement('div');meta.className='key-meta';meta.textContent=item.status+' • ينتهي: '+item.expiresAt;
+      info.append(value,meta);
+      const del=document.createElement('button');del.textContent='حذف';del.onclick=async()=>{try{await apiRequest('/api/admin/keys/'+encodeURIComponent(item.id),'DELETE');await loadKeys()}catch(e){notify(e.message)}};
+      row.append(info,del);root.append(row);
     });
-  }catch(error){
-    root.textContent='تعذر تحميل المفاتيح: '+error.message;
-  }
+    if(!root.children.length)root.innerHTML='<p class="key-meta">لا توجد مفاتيح بعد.</p>';
+  }catch(e){document.getElementById('subscriber-key-list').innerHTML='<p class="key-meta">تعذر تحميل المفاتيح. تأكد من تشغيل السيرفر.</p>';}
 }
 async function verifySubscriber(){
   const key=document.getElementById('subscriber-key').value.trim();
