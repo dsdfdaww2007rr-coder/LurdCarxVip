@@ -594,6 +594,7 @@ async function adminLogin(){
     document.getElementById('admin-password').value='';
     document.getElementById('admin-message').style.display='none';
     showScreen('admin-dashboard');
+await loadKeys();
     notify('تم تسجيل دخول الإدارة');
   }catch(error){
     document.getElementById('admin-password').value='';
