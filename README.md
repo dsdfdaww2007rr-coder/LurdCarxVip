@@ -568,18 +568,56 @@ async function apiRequest(path,method='GET',body=null){
   let data={};try{data=await response.json()}catch(e){}
   if(!response.ok)throw new Error(data.message||'تعذر إكمال الطلب.');
   return data;
-}
 async function adminLogin(){
   const email=document.getElementById('admin-email').value.trim();
   const password=document.getElementById('admin-password').value;
-  if(!email||!password){showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');return}
+  const message=document.getElementById('admin-message');
+
+  if(!email||!password){
+    showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');
+    return;
+  }
+
+  message.textContent='جارٍ التحقق من حساب الإدارة...';
+  message.style.display='block';
+
   try{
-    await apiRequest('/api/admin/login','POST',{email,password});
+    if(!window.lurdSupabase){
+      const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+      window.lurdSupabase=createClient(
+        'https://aliadyovwhbqllynbzqo.supabase.co',
+        'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
+      );
+    }
+
+    const {data:loginData,error:loginError}=
+      await window.lurdSupabase.auth.signInWithPassword({email,password});
+
+    if(loginError)throw loginError;
+
+    const {data:userData,error:userError}=
+      await window.lurdSupabase.auth.getUser();
+
+    if(userError||!userData.user)throw new Error('AUTH_FAILED');
+
+    if(userData.user.id!=='3bfa3aa2-31f2-437b-aa51-c9e3b1d7ee4e'){
+      await window.lurdSupabase.auth.signOut();
+      throw new Error('NOT_ADMIN');
+    }
+
     document.getElementById('admin-password').value='';
-    showScreen('admin-dashboard');await loadKeys();
+    message.style.display='none';
+    showScreen('admin-dashboard');
     notify('تم تسجيل دخول الإدارة');
-  }catch(e){
-    showMessage('admin-message',e.message==='Failed to fetch'?'خدمة تسجيل الدخول تحتاج إلى ربط الموقع بسيرفر وقاعدة بيانات.':e.message);
+    await loadKeys();
+  }catch(error){
+    document.getElementById('admin-password').value='';
+    showMessage(
+      'admin-message',
+      error.message==='NOT_ADMIN'
+        ?'هذا الحساب ليس حساب الإدارة.'
+        :'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وحاول مجدداً.'
+    );
   }
 }
 async function adminLogout(){
