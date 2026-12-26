@@ -553,7 +553,6 @@ function runTool(name){
   notify(name+' — وضع تجريبي فقط');
 }
 
-
 function showScreen(id){
   ['subscriber-screen','admin-screen','admin-dashboard'].forEach(x=>document.getElementById(x).classList.add('hidden'));
   document.getElementById(id).classList.remove('hidden');
@@ -572,14 +571,37 @@ async function apiRequest(path,method='GET',body=null){
 async function adminLogin(){
   const email=document.getElementById('admin-email').value.trim();
   const password=document.getElementById('admin-password').value;
-  if(!email||!password){showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');return}
+  if(!email||!password){
+    showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');
+    return;
+  }
+  showMessage('admin-message','جارٍ التحقق من حساب الإدارة...');
   try{
-    await apiRequest('/api/admin/login','POST',{email,password});
+    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+    const db=createClient(
+      'https://aliadyovwhbqllynbzqo.supabase.co',
+      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
+    );
+    const {error}=await db.auth.signInWithPassword({email,password});
+    if(error)throw error;
+
+    const {data}=await db.auth.getUser();
+    if(!data.user||data.user.id!=='3bfa3aa2-31f2-437b-aa51-c9e3b1d7ee4e'){
+      await db.auth.signOut();
+      throw new Error('NOT_ADMIN');
+    }
+
     document.getElementById('admin-password').value='';
-    showScreen('admin-dashboard');await loadKeys();
+    document.getElementById('admin-message').style.display='none';
+    showScreen('admin-dashboard');
     notify('تم تسجيل دخول الإدارة');
-  }catch(e){
-    showMessage('admin-message',e.message==='Failed to fetch'?'خدمة تسجيل الدخول تحتاج إلى ربط الموقع بسيرفر وقاعدة بيانات.':e.message);
+  }catch(error){
+    document.getElementById('admin-password').value='';
+    showMessage('admin-message',
+      error.message==='NOT_ADMIN'
+        ?'هذا الحساب ليس حساب الإدارة.'
+        :'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.'
+    );
   }
 }
 async function adminLogout(){
