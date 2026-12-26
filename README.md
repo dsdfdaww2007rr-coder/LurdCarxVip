@@ -572,28 +572,43 @@ async function apiRequest(path,method='GET',body=null){
 async function adminLogin(){
   const email=document.getElementById('admin-email').value.trim();
   const password=document.getElementById('admin-password').value;
-  if(!email||!password){showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');return}
-  try{
-    await apiRequest('/api/admin/login','POST',{email,password});
-    document.getElementById('admin-password').value='';
-    showScreen('admin-dashboard');await loadKeys();
-    notify('تم تسجيل دخول الإدارة');
-  }catch(e){
-    showMessage('admin-message',e.message==='Failed to fetch'?'خدمة تسجيل الدخول تحتاج إلى ربط الموقع بسيرفر وقاعدة بيانات.':e.message);
+
+  if(!email||!password){
+    showMessage('admin-message','أدخل البريد الإلكتروني وكلمة المرور.');
+    return;
   }
-}
-async function adminLogout(){
-  try{await apiRequest('/api/admin/logout','POST',{});}catch(e){}
-  showScreen('subscriber-screen');
-}
-async function createSubscriberKey(){
-  const hours=Number(document.getElementById('key-duration').value);
+
+  showMessage('admin-message','جارٍ التحقق من حساب الإدارة...');
+
   try{
-    const data=await apiRequest('/api/admin/keys','POST',{durationHours:hours});
-    showMessage('created-message','تم إنشاء المفتاح: '+data.key);
-    await loadKeys();
-  }catch(e){showMessage('created-message',e.message==='Failed to fetch'?'إنشاء المفاتيح يحتاج إلى تشغيل واجهة السيرفر وربط قاعدة البيانات.':e.message);}
-}
+    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+    const db=createClient(
+      'https://aliadyovwhbqllynbzqo.supabase.co',
+      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
+    );
+
+    const {error}=await db.auth.signInWithPassword({email,password});
+    if(error)throw error;
+
+    const {data}=await db.auth.getUser();
+    if(!data.user||data.user.id!=='3bfa3aa2-31f2-437b-aa51-c9e3b1d7ee4e'){
+      await db.auth.signOut();
+      throw new Error('NOT_ADMIN');
+    }
+
+    document.getElementById('admin-password').value='';
+    document.getElementById('admin-message').style.display='none';
+    showScreen('admin-dashboard');
+    notify('تم تسجيل دخول الإدارة');
+  }catch(error){
+    document.getElementById('admin-password').value='';
+    showMessage('admin-message',
+      error.message==='NOT_ADMIN'
+        ?'هذا الحساب ليس حساب الإدارة.'
+        :'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.'
+    );
+  }
+  
 async function loadKeys(){
   try{
     const data=await apiRequest('/api/admin/keys');
