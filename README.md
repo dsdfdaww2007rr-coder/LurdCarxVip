@@ -657,20 +657,67 @@ if(![6,24,72,168,720].includes(hours)){
   }
 }
 async function loadKeys(){
+  const root=document.getElementById('subscriber-key-list');
+  root.textContent='جارٍ تحميل المفاتيح...';
+
   try{
-    const data=await apiRequest('/api/admin/keys');
-    const root=document.getElementById('subscriber-key-list');root.innerHTML='';
-    (data.keys||[]).forEach(item=>{
-      const row=document.createElement('div');row.className='key-row';
+    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+    const db=createClient(
+      'https://aliadyovwhbqllynbzqo.supabase.co',
+      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
+    );
+
+    const {data:sessionData}=await db.auth.getSession();
+    const token=sessionData.session?.access_token;
+    if(!token)throw new Error('سجّل دخول الإدارة أولاً.');
+
+    const response=await fetch(
+      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
+      {
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+token
+        },
+        body:JSON.stringify({action:'list_keys'})
+      }
+    );
+
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.error){
+      throw new Error(String(data.message||data.error||'تعذر تحميل المفاتيح.'));
+    }
+
+    root.innerHTML='';
+    const keys=Array.isArray(data.keys)?data.keys:[];
+
+    if(!keys.length){
+      root.innerHTML='<p class="key-meta">لا توجد مفاتيح بعد.</p>';
+      return;
+    }
+
+    keys.forEach(item=>{
+      const row=document.createElement('div');
+      row.className='key-row';
+
       const info=document.createElement('div');
-      const value=document.createElement('div');value.className='key-value';value.textContent=item.key;
-      const meta=document.createElement('div');meta.className='key-meta';meta.textContent=item.status+' • ينتهي: '+item.expiresAt;
+      const value=document.createElement('div');
+      value.className='key-value';
+      value.textContent=item.key||item.key_prefix||'LURD-••••';
+
+      const meta=document.createElement('div');
+      meta.className='key-meta';
+      meta.textContent=
+        'الحالة: '+(item.status||'غير معروفة')+
+        ' • ينتهي: '+(item.expires_at||item.expiresAt||'غير محدد');
+
       info.append(value,meta);
-      const del=document.createElement('button');del.textContent='حذف';del.onclick=async()=>{try{await apiRequest('/api/admin/keys/'+encodeURIComponent(item.id),'DELETE');await loadKeys()}catch(e){notify(e.message)}};
-      row.append(info,del);root.append(row);
+      row.append(info);
+      root.append(row);
     });
-    if(!root.children.length)root.innerHTML='<p class="key-meta">لا توجد مفاتيح بعد.</p>';
-  }catch(e){document.getElementById('subscriber-key-list').innerHTML='<p class="key-meta">تعذر تحميل المفاتيح. تأكد من تشغيل السيرفر.</p>';}
+  }catch(error){
+    root.textContent='تعذر تحميل المفاتيح: '+error.message;
+  }
 }
 async function verifySubscriber(){
   const key=document.getElementById('subscriber-key').value.trim();
