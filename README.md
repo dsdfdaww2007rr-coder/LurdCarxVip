@@ -607,14 +607,45 @@ async function adminLogin(){
 async function adminLogout(){
   try{await apiRequest('/api/admin/logout','POST',{});}catch(e){}
   showScreen('subscriber-screen');
-}
+  }
 async function createSubscriberKey(){
-  const hours=Number(document.getElementById('key-duration').value);
+  showMessage('created-message','جارٍ إنشاء مفتاح تجريبي لمدة 6 ساعات...');
   try{
-    const data=await apiRequest('/api/admin/keys','POST',{durationHours:hours});
-    showMessage('created-message','تم إنشاء المفتاح: '+data.key);
-    await loadKeys();
-  }catch(e){showMessage('created-message',e.message==='Failed to fetch'?'إنشاء المفاتيح يحتاج إلى تشغيل واجهة السيرفر وربط قاعدة البيانات.':e.message);}
+    const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+    const db=createClient(
+      'https://aliadyovwhbqllynbzqo.supabase.co',
+      'sb_publishable_9biGoIdcfeNs-wyZMhdY-g_ppgOApJw'
+    );
+
+    const {data:sessionData}=await db.auth.getSession();
+    const token=sessionData.session?.access_token;
+    if(!token)throw new Error('سجّل دخول الإدارة أولاً.');
+
+    const response=await fetch(
+      'https://aliadyovwhbqllynbzqo.supabase.co/functions/v1/lurd-admin',
+      {
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+token
+        },
+        body:JSON.stringify({
+          action:'create_key',
+          durationHours:6
+        })
+      }
+    );
+
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.error||!data.key){
+      throw new Error(data.message||'تعذر إنشاء المفتاح.');
+    }
+
+    showMessage('created-message','تم إنشاء المفتاح لمدة 6 ساعات: '+data.key);
+    notify('تم إنشاء المفتاح بنجاح');
+  }catch(error){
+    showMessage('created-message','تعذر إنشاء المفتاح: '+error.message);
+  }
 }
 async function loadKeys(){
   try{
